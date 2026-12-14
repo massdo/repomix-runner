@@ -2,7 +2,7 @@
 
 Publication is automated. Pushing a matching version tag publishes it.
 The workflow uses a GitHub-hosted Ubuntu 24.04 machine with Node 22; no local
-Ubuntu installation is needed. Publishing tools are pinned to vsce 3.9.2 and ovsx 1.1.1.
+Ubuntu installation is needed. Publishing tools are pinned to vsce 4.1.1 and ovsx 1.1.1.
 
 ## Validate without publishing
 
@@ -26,7 +26,7 @@ Local checks on macOS use Node 22 and do not need `xvfb`:
 npm ci
 npm run test:release
 npm test
-npx --yes @vscode/vsce@3.9.2 package --out /tmp/repomix-runner-check.vsix
+npx --yes @vscode/vsce@4.1.1 package --out /tmp/repomix-runner-check.vsix
 ```
 
 ## Release a new version
@@ -47,7 +47,7 @@ Pushing the tag triggers `.github/workflows/release.yml`, which:
 1. checks that the tag exactly matches `v` plus the version in `package.json`;
 2. runs the release regression tests and the extension tests under `xvfb`;
 3. packages the VSIX and retains it as an Actions artifact;
-4. checks that both publication secrets are present;
+4. checks that `OVSX_PAT` is present (VS Code Marketplace uses GitHub Actions OIDC Trusted Publishing);
 5. saves the VSIX in a draft GitHub release before contacting either registry;
 6. publishes that file to Marketplace and Open VSX, skipping versions already published;
 7. makes the GitHub release public only after both registry commands succeed.
@@ -56,21 +56,22 @@ The draft records its source commit in an HTML comment. An existing release for
 another source is rejected. Version tags and saved VSIX attachments must not be
 moved, replaced or deleted during recovery.
 
-## Required secrets
+## Required credentials
 
-Both live in the repository settings, under *Secrets and variables → Actions →
-Secrets*, as repository secrets. A local `.env` file is not used by this workflow.
+VS Code Marketplace publication uses **OIDC Trusted Publishing** configured on
+the `DorianMassoulier` publisher (`massdo` / `repomix-runner` / `release.yml`),
+so no `VSCE_PAT` secret is needed.
 
-| Secret     | Where to get it                                                          |
-| ---------- | ------------------------------------------------------------------------ |
-| `VSCE_PAT` | Azure DevOps personal access token, scope *Marketplace → Manage*          |
-| `OVSX_PAT` | Access token from https://open-vsx.org, under your profile settings       |
+Open VSX uses a repository secret under *Secrets and variables → Actions →
+Secrets* (a local `.env` file is not used by this workflow):
 
-Without them the publication job stops before creating the draft or publishing
-to a registry. Presence alone does not prove a token has the required permissions.
+| Secret     | Where to get it                                                    |
+| ---------- | ------------------------------------------------------------------ |
+| `OVSX_PAT` | Access token from https://open-vsx.org, under your profile settings |
 
-Microsoft [announces retirement of global Azure DevOps PATs on December 1, 2026](https://code.visualstudio.com/api/working-with-extensions/publishing-extension).
-Plan the switch to Microsoft Entra ID authentication before that date.
+Without `OVSX_PAT` the publication job stops before creating the draft or
+publishing to a registry. Presence alone does not prove the token has the
+required permissions.
 
 ## Recover a failed publication
 
@@ -100,7 +101,7 @@ environment and replace the example version below with the version being recover
 mkdir -p /tmp/repomix-recovery
 gh release download v0.5.1 --repo MassDo/repomix-runner \
   --pattern repomix-runner-0.5.1.vsix --dir /tmp/repomix-recovery
-npx --yes @vscode/vsce@3.9.2 publish \
+npx --yes @vscode/vsce@4.1.1 publish \
   --packagePath /tmp/repomix-recovery/repomix-runner-0.5.1.vsix --skip-duplicate
 npx --yes ovsx@1.1.1 publish \
   /tmp/repomix-recovery/repomix-runner-0.5.1.vsix --skip-duplicate

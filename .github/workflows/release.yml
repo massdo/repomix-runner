@@ -48,7 +48,7 @@ jobs:
       - name: Package
         env:
           VSIX: ${{ steps.version.outputs.vsix }}
-        run: npx --yes @vscode/vsce@3.9.2 package --out "$RUNNER_TEMP/$VSIX"
+        run: npx --yes @vscode/vsce@4.1.1 package --out "$RUNNER_TEMP/$VSIX"
       - name: Keep build artifact
         id: artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -65,6 +65,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       VSIX: ${{ needs.build.outputs.vsix }}
@@ -76,10 +77,8 @@ jobs:
 
       - name: Check publication secrets
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
-          test -n "$VSCE_PAT" || { echo '::error::Missing VSCE_PAT'; exit 1; }
           test -n "$OVSX_PAT" || { echo '::error::Missing OVSX_PAT'; exit 1; }
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -94,9 +93,7 @@ jobs:
         run: node .github/scripts/release.cjs prepare "$RUNNER_TEMP/candidate/$VSIX" "$RUNNER_TEMP/publish"
 
       - name: Publish to VS Code Marketplace
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx --yes @vscode/vsce@3.9.2 publish --packagePath "$RUNNER_TEMP/publish/$VSIX" --skip-duplicate
+        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$RUNNER_TEMP/publish/$VSIX" --skip-duplicate
 
       - name: Publish to Open VSX
         env:
