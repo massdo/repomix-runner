@@ -71,7 +71,7 @@ export const repomixConfigDefaultSchema = z.object({
       includeEmptyDirectories: z.boolean().default(false),
       compress: z.boolean().default(false),
     })
-    .default({}),
+    .prefault({}),
   include: z.array(z.string()).default([]),
   ignore: z
     .object({
@@ -79,12 +79,12 @@ export const repomixConfigDefaultSchema = z.object({
       useDefaultPatterns: z.boolean().default(true),
       customPatterns: z.array(z.string()).default([]),
     })
-    .default({}),
+    .prefault({}),
   security: z
     .object({
       enableSecurityCheck: z.boolean().default(true),
     })
-    .default({}),
+    .prefault({}),
   tokenCount: z
     .object({
       encoding: z
@@ -92,7 +92,7 @@ export const repomixConfigDefaultSchema = z.object({
         .default('o200k_base')
         .transform(val => val as TiktokenEncoding),
     })
-    .default({}),
+    .prefault({}),
 });
 
 // Runner config schema (specific to the VS Code extension)
