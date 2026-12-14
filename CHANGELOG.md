@@ -5,6 +5,14 @@ All notable changes to the "Repomix Runner" extension will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.3] - 2026-12-14
+
+### Changed
+
+- Upgraded `zod` from v3 to v4 (`^4.6.7`) and updated configuration schema defaults for Zod v4 compatibility.
+- Updated development and transitive dependencies to resolve all known security advisories (`cross-spawn`, `shell-quote`, `js-yaml`, `serialize-javascript`, `glob`, `minimatch`, `brace-expansion`, `picomatch`, `@humanfs/node`).
+- Switched VS Code Marketplace publication to GitHub Actions OIDC Trusted Publishing (`@vscode/vsce@4.1.1`).
+
 ## [0.5.2] - 2026-09-06
 
 ### Fixed
