@@ -191,7 +191,7 @@ export async function mergeConfigs(
     !overrideConfig?.output?.filePath &&
     include.length === 1 &&
     !include[0].includes('*') &&
-    (await isDirectory(include[0]))
+    (await isDirectory(include[0], cwd))
   ) {
     const targetDir = path.resolve(cwd, include[0]);
     outputFilePath = path.resolve(targetDir, outputFilePath);
