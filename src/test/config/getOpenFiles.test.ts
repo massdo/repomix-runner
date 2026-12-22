@@ -110,4 +110,27 @@ suite('getOpenFiles', () => {
 
     assert.deepStrictEqual(result, []);
   });
+
+  test('should ignore open files outside cwd so ../ paths are never emitted', () => {
+    const mockTabGroups = {
+      all: [
+        {
+          tabs: [
+            {
+              input: new vscode.TabInputText(vscode.Uri.file(path.join(mockCwd, 'inside.ts'))),
+            },
+            {
+              input: new vscode.TabInputText(vscode.Uri.file(path.resolve('/other/project2/outside.ts'))),
+            },
+          ],
+        },
+      ],
+    };
+
+    sandbox.stub(vscode.window, 'tabGroups').get(() => mockTabGroups);
+
+    const result = getOpenFiles(mockCwd);
+
+    assert.deepStrictEqual(result, ['inside.ts']);
+  });
 });
