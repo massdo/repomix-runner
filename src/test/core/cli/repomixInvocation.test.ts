@@ -208,4 +208,77 @@ suite('repomixInvocation', () => {
     assert.strictEqual(invocation.command, `${customBin}/npm`);
     assert.ok(invocation.env.PATH?.includes(customBin));
   });
+
+  test('runs pnpm.cmd via node.exe shell-free on Windows when pnpm.cjs is present', () => {
+    const files = new Set([
+      'D:\\repo\\pnpm-lock.yaml',
+      'C:\\Users\\dev\\AppData\\Roaming\\npm\\pnpm.cmd',
+      'C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\pnpm\\bin\\pnpm.cjs',
+      'C:\\Program Files\\nodejs\\node.exe',
+    ]);
+
+    const invocation = buildRepomixInvocation('D:\\repo', ['--style', 'xml'], {
+      platform: 'win32',
+      env: { Path: 'C:\\Users\\dev\\AppData\\Roaming\\npm;C:\\Program Files\\nodejs' },
+      existsSync: p => files.has(p),
+      isExecutable: p => files.has(p),
+      readdirSync: () => [],
+      probeShellPath: () => undefined,
+    });
+
+    assert.strictEqual(invocation.shell, false);
+    assert.strictEqual(invocation.command, 'C:\\Program Files\\nodejs\\node.exe');
+    assert.deepStrictEqual(invocation.args, [
+      'C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\pnpm\\bin\\pnpm.cjs',
+      'dlx',
+      'repomix@latest',
+      '.',
+      '--style',
+      'xml',
+    ]);
+  });
+
+  test('probes interactive login shell for pnpm even after an earlier npm login probe succeeded', () => {
+    const loginBin = '/opt/node/bin';
+    const interactiveBin = '/Users/dev/.local/share/pnpm-custom';
+    const files = new Set([
+      '/repo-pnpm/pnpm-lock.yaml',
+      `${loginBin}/npm`,
+      `${loginBin}/node`,
+      `${interactiveBin}/pnpm`,
+    ]);
+    const probedArgs: string[][] = [];
+
+    const probeShellPath = (_shell: string, args: string[]) => {
+      probedArgs.push(args);
+      if (args.includes('-i')) {
+        return `${interactiveBin}:${loginBin}:/usr/bin`;
+      }
+      return `${loginBin}:/usr/bin`;
+    };
+
+    const npmInvocation = buildRepomixInvocation('/repo-npm', [], {
+      platform: 'darwin',
+      homeDir: '/Users/dev',
+      env: { PATH: '/usr/bin:/bin', SHELL: '/bin/zsh' },
+      existsSync: p => files.has(p),
+      isExecutable: p => files.has(p),
+      readdirSync: () => [],
+      probeShellPath,
+    });
+    assert.strictEqual(npmInvocation.command, `${loginBin}/npm`);
+    assert.strictEqual(probedArgs.length, 1);
+
+    const pnpmInvocation = buildRepomixInvocation('/repo-pnpm', [], {
+      platform: 'darwin',
+      homeDir: '/Users/dev',
+      env: { PATH: '/usr/bin:/bin', SHELL: '/bin/zsh' },
+      existsSync: p => files.has(p),
+      isExecutable: p => files.has(p),
+      readdirSync: () => [],
+      probeShellPath,
+    });
+    assert.strictEqual(pnpmInvocation.command, `${interactiveBin}/pnpm`);
+    assert.strictEqual(probedArgs.length, 2);
+  });
 });

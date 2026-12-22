@@ -1,8 +1,6 @@
 import { MergedConfig } from '../../config/configSchema.js';
 
 export const cliFlags = {
-  // keep this up to date with repomix official cli flags
-  // if a flag is not supported it will fail the tests
   output: {
     filePath: '--output',
     style: '--style',

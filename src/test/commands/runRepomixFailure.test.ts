@@ -23,8 +23,7 @@ suite('runRepomix (failure case)', () => {
     // Stub getCwd to return deterministic path
     sandbox.stub(getCwdModule, 'getCwd').returns(cwd);
 
-    // Stub execPromisify to simulate npx failure
-    const execStub = sandbox.stub().rejects(new Error('simulated npx failure'));
+    const execStub = sandbox.stub().rejects(new Error('simulated cli failure'));
 
     // Minimal merged config stub used by runRepomix downstream
     const fakeConfig: MergedConfig = {

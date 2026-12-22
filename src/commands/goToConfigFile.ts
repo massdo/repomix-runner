@@ -91,10 +91,6 @@ export async function goToConfigFile(
   await vscode.commands.executeCommand('vscode.open', uri);
 }
 
-/**
- * Creates a new config file for a bundle and opens it in VSCode.
- * @returns the relative path to the config file if successful, or undefined if there was an error.
- */
 async function createConfigFile(cwd: string, bundleName: string): Promise<string | undefined> {
   let configPath = '';
   const configDir = vscode.Uri.joinPath(vscode.Uri.file(cwd), '.repomix', 'config');
