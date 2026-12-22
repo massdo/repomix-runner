@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { cliFlagsBuilder } from '../../../core/cli/cliFlagsBuilder.js';
+import { buildCliArgs } from '../../../core/cli/cliFlagsBuilder.js';
 import { defaultConfig, MergedConfig } from '../../../config/configSchema.js';
 
 suite('CliFlagsBuilder', () => {
@@ -12,231 +12,201 @@ suite('CliFlagsBuilder', () => {
     };
   });
 
-  //TODO --version
-
-  test('should add "--output" file path flag when output.filePath is specified', () => {
+  test('adds "--output" flag with raw path without shell quoting', () => {
     const config: MergedConfig = {
       ...baseConfig,
-      output: { ...baseConfig.output, filePath: 'custom-output.txt' },
+      output: { ...baseConfig.output, filePath: 'j:\\path with spaces\\custom-output.txt' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--output "custom-output.txt"'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--output');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], 'j:\\path with spaces\\custom-output.txt');
   });
 
-  test('should add "--include" flag when config.include is specified', () => {
+  test('adds "--include" flag when config.include is specified', () => {
     const config: MergedConfig = {
       ...baseConfig,
       include: ['*.ts', '*.js'],
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--include "*.ts,*.js"'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--include');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], '*.ts,*.js');
   });
 
-  test('should add "--ignore" flag when config.ignore.customPatterns is specified', () => {
+  test('adds "--ignore" flag when config.ignore.customPatterns is specified', () => {
     const config: MergedConfig = {
       ...baseConfig,
       ignore: { ...baseConfig.ignore, customPatterns: ['node_modules', 'dist'] },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--ignore "node_modules,dist"'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--ignore');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], 'node_modules,dist');
   });
 
-  //TODO config
-
-  test('should add "--style" flag when output.style is specified', () => {
+  test('adds "--style" flag when output.style is specified', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, style: 'markdown' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--style markdown'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--style');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], 'markdown');
   });
 
-  test('should add "--parsable-style" flag when output.parsableStyle is true', () => {
+  test('adds "--parsable-style" flag when output.parsableStyle is true', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, parsableStyle: true },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--parsable-style'));
+    assert.ok(buildCliArgs(config).includes('--parsable-style'));
   });
 
-  test('should add "--header-text" flag when output.headerText is specified', () => {
+  test('adds "--header-text" flag preserving quotes and spaces verbatim', () => {
     const config: MergedConfig = {
       ...baseConfig,
-      output: { ...baseConfig.output, headerText: 'coucou' },
+      output: { ...baseConfig.output, headerText: 'hello "world" $HOME' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--header-text "coucou"'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--header-text');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], 'hello "world" $HOME');
   });
 
-  test('should add "--instruction-file-path" flag when output.instructionFilePath is specified', () => {
+  test('adds "--instruction-file-path" flag when output.instructionFilePath is specified', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, instructionFilePath: 'instruction.txt' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--instruction-file-path "instruction.txt"'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--instruction-file-path');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], 'instruction.txt');
   });
 
-  test('should add "--include-empty-directories" flag when output.includeEmptyDirectories is true', () => {
+  test('adds "--include-empty-directories" flag when output.includeEmptyDirectories is true', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, includeEmptyDirectories: true },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--include-empty-directories'));
+    assert.ok(buildCliArgs(config).includes('--include-empty-directories'));
   });
 
-  test('should add "--no-gitignore" flag when ignore.useGitignore is false', () => {
+  test('adds "--no-gitignore" flag when ignore.useGitignore is false', () => {
     const config: MergedConfig = {
       ...baseConfig,
       ignore: { ...baseConfig.ignore, useGitignore: false },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--no-gitignore'));
+    assert.ok(buildCliArgs(config).includes('--no-gitignore'));
   });
 
-  test('should add "--no-default-patterns" flag when ignore.useDefaultPatterns is false', () => {
+  test('adds "--no-default-patterns" flag when ignore.useDefaultPatterns is false', () => {
     const config: MergedConfig = {
       ...baseConfig,
       ignore: { ...baseConfig.ignore, useDefaultPatterns: false },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--no-default-patterns'));
+    assert.ok(buildCliArgs(config).includes('--no-default-patterns'));
   });
 
-  test('shouldf add "--token-count-encoding" flag when config.tokenCountEncoding is specified', () => {
+  test('adds "--token-count-encoding" flag when config.tokenCount.encoding is specified', () => {
     const config: MergedConfig = {
       ...baseConfig,
-      tokenCount: {
-        encoding: 'o200k_base',
-      },
+      tokenCount: { encoding: 'o200k_base' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--token-count-encoding o200k_base'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--token-count-encoding');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], 'o200k_base');
   });
 
-  test('should add "--no-file-summary" flag when output.fileSummary is false', () => {
+  test('adds "--no-file-summary" flag when output.fileSummary is false', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, fileSummary: false },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--no-file-summary'));
+    assert.ok(buildCliArgs(config).includes('--no-file-summary'));
   });
 
-  test('should add "--no-directory-structure" flag when output.directoryStructure is false', () => {
+  test('adds "--no-directory-structure" flag when output.directoryStructure is false', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, directoryStructure: false },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--no-directory-structure'));
+    assert.ok(buildCliArgs(config).includes('--no-directory-structure'));
   });
 
-  test('should add "--remove-comments" flag when output.removeComments is true', () => {
+  test('adds "--remove-comments" flag when output.removeComments is true', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, removeComments: true },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--remove-comments'));
+    assert.ok(buildCliArgs(config).includes('--remove-comments'));
   });
 
-  test('should add "--remove-empty-lines" flag when output.removeEmptyLines is true', () => {
+  test('adds "--remove-empty-lines" flag when output.removeEmptyLines is true', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, removeEmptyLines: true },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--remove-empty-lines'));
+    assert.ok(buildCliArgs(config).includes('--remove-empty-lines'));
   });
 
-  test('should add "--top-files-len" flag when output.topFilesLength is not default', () => {
+  test('adds "--top-files-len" flag when output.topFilesLength is not default', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, topFilesLength: 10 },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--top-files-len 10'));
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--top-files-len');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(args[idx + 1], '10');
   });
 
-  test('should add "--output-show-line-numbers" flag when output.showLineNumbers is true', () => {
+  test('adds "--output-show-line-numbers" flag when output.showLineNumbers is true', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, showLineNumbers: true },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--output-show-line-numbers'));
+    assert.ok(buildCliArgs(config).includes('--output-show-line-numbers'));
   });
 
-  test('should add "--copy" flag when output.copyToClipboard is true and runner.copyMode is "content"', () => {
+  test('adds "--copy" flag when output.copyToClipboard is true and runner.copyMode is "content"', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, copyToClipboard: true },
       runner: { ...baseConfig.runner, copyMode: 'content' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--copy'));
+    assert.ok(buildCliArgs(config).includes('--copy'));
   });
 
-  test('should not add "--copy" flag when output.copyToClipboard is true and runner.copyMode is "file"', () => {
+  test('does not add "--copy" flag when output.copyToClipboard is true and runner.copyMode is "file"', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, copyToClipboard: true },
       runner: { ...baseConfig.runner, copyMode: 'file' },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(!flags.includes('--copy'));
+    assert.ok(!buildCliArgs(config).includes('--copy'));
   });
 
-  //TODO --remote
-
-  //TODO --remote-branch
-
-  test('should add "--no-security-check" flag when config.security.enableSecurityCheck is false', () => {
+  test('adds "--no-security-check" flag when config.security.enableSecurityCheck is false', () => {
     const config: MergedConfig = {
       ...baseConfig,
       security: { enableSecurityCheck: false },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--no-security-check'));
+    assert.ok(buildCliArgs(config).includes('--no-security-check'));
   });
 
-  //TODO --token-count-encoding
-
-  //TODO --verbose
-
-  //HELP  no flag yet for this config in repomix ?
-  //   test('should add "--no-gitignore" flag when ignore.useGitignore is false', () => {
-  //     const config: MergedConfig = {
-  //       ...baseConfig,
-  //       ignore: { ...baseConfig.ignore, useGitignore: false },
-  //     };
-  //     const flags = cliFlagsBuilder(config);
-  //     assert.ok(flags.includes('--no-gitignore'));
-  //   });
-  //HELP  no flag yet for this config in repomix ?
-  // test('should add "--no-default-ignore" flag when ignore.useDefaultPatterns is false', () => {
-  //   const config: MergedConfig = {
-  //     ...baseConfig,
-  //     ignore: { ...baseConfig.ignore, useDefaultPatterns: false },
-  //   };
-  //   const flags = cliFlagsBuilder(config);
-  //   assert.ok(flags.includes('--no-default-ignore'));
-  // });
-
-  test('should add "--compress" flag when output.compress is true', () => {
+  test('adds "--compress" flag when output.compress is true', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: { ...baseConfig.output, compress: true },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--compress'));
+    assert.ok(buildCliArgs(config).includes('--compress'));
   });
 
-  test('should combine all flags correctly', () => {
+  test('combines all flags correctly', () => {
     const config: MergedConfig = {
       ...baseConfig,
       output: {
@@ -263,23 +233,33 @@ suite('CliFlagsBuilder', () => {
         enableSecurityCheck: false,
       },
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(flags.includes('--output "output.txt"'));
-    assert.ok(flags.includes('--style markdown'));
-    assert.ok(flags.includes('--no-file-summary'));
-    assert.ok(flags.includes('--no-directory-structure'));
-    assert.ok(flags.includes('--remove-comments'));
-    assert.ok(flags.includes('--remove-empty-lines'));
-    assert.ok(flags.includes('--top-files-len 10'));
-    assert.ok(flags.includes('--output-show-line-numbers'));
-    // assert.ok(flags.includes('--copy')); // Uncomment if clipboard conflict is resolved
-    assert.ok(flags.includes('--include "*.ts,*.js"'));
-    assert.ok(flags.includes('--ignore "node_modules,dist"'));
-    assert.ok(flags.includes('--no-security-check'));
-    assert.ok(flags.includes('--compress'));
+    const args = buildCliArgs(config);
+    assert.deepStrictEqual(args, [
+      '--output',
+      'output.txt',
+      '--style',
+      'markdown',
+      '--no-file-summary',
+      '--no-directory-structure',
+      '--remove-comments',
+      '--remove-empty-lines',
+      '--output-show-line-numbers',
+      '--top-files-len',
+      '10',
+      '--compress',
+      '--include',
+      '*.ts,*.js',
+      '--ignore',
+      'node_modules,dist',
+      '--no-gitignore',
+      '--no-default-patterns',
+      '--no-security-check',
+      '--token-count-encoding',
+      'o200k_base',
+    ]);
   });
 
-  test('should normalize Windows paths with backslashes in config.include', () => {
+  test('normalizes Windows backslashes in config.include', () => {
     const config: MergedConfig = {
       ...baseConfig,
       include: [
@@ -289,11 +269,12 @@ suite('CliFlagsBuilder', () => {
         'mixed/path\\with/backslash.js',
       ],
     };
-    const flags = cliFlagsBuilder(config);
-    assert.ok(
-      flags.includes(
-        '--include "path/to/file.js,another/path/file.ts,/root/path.js,mixed/path/with/backslash.js"'
-      )
+    const args = buildCliArgs(config);
+    const idx = args.indexOf('--include');
+    assert.notStrictEqual(idx, -1);
+    assert.strictEqual(
+      args[idx + 1],
+      'path/to/file.js,another/path/file.ts,/root/path.js,mixed/path/with/backslash.js'
     );
   });
 });

@@ -64,7 +64,7 @@ suite('runRepomix (failure case)', () => {
     await assert.rejects(
       runRepomix({
         ...defaultRunRepomixDeps,
-        execPromisify: execStub,
+        execRepomixProcess: execStub,
         mergeConfigs: mergeConfigsStub as any,
         getCwd: getCwdModule.getCwd,
       })
