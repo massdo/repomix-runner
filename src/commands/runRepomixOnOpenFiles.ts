@@ -21,7 +21,7 @@ export async function runRepomixOnOpenFiles() {
 
   logger.both.info(`Running repomix on open files: ${openFiles.join(', ')}`);
 
-  runRepomix({
+  await runRepomix({
     ...defaultRunRepomixDeps,
     mergeConfigOverride: overrideConfig,
   });

@@ -29,14 +29,16 @@ export function absoluteUri(relativePath: string, cwd?: string): vscode.Uri {
  * @returns Promise<boolean> Returns `true` if it is a directory, `false` if it is a file
  * @throws Error If no Workspace is open or if the path is invalid
  */
-export async function isDirectory(relativePath: string): Promise<boolean> {
-  if (!vscode.workspace.workspaceFolders) {
+export async function isDirectory(relativePath: string, cwd?: string): Promise<boolean> {
+  const rootUri = cwd
+    ? vscode.Uri.file(cwd)
+    : vscode.workspace.workspaceFolders?.[0]?.uri;
+
+  if (!rootUri) {
     throw new Error('Aucun Workspace ouvert');
   }
 
-  const workspaceFolder = vscode.workspace.workspaceFolders[0];
-
-  const absolutePath = vscode.Uri.joinPath(workspaceFolder.uri, relativePath);
+  const absolutePath = vscode.Uri.joinPath(rootUri, relativePath);
 
   try {
     const fileStat = await vscode.workspace.fs.stat(absolutePath);
