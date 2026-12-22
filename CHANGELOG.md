@@ -5,6 +5,14 @@ All notable changes to the "Repomix Runner" extension will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.4] - 2026-12-22
+
+### Fixed
+
+- Replaced raw `npx -y` shell strings with structured `execFile` invocation via `npm exec --yes -- repomix@latest .` (and `pnpm dlx repomix@latest .` when a `pnpm-lock.yaml` is detected), resolving Windows path failures ([#35](https://github.com/massdo/repomix-runner/issues/35)), `pnpm` project crashes ([#17](https://github.com/massdo/repomix-runner/issues/17)), and missing `npx` under `nvm` or GUI-launched VS Code via login shell and Node manager `PATH` resolution ([#15](https://github.com/massdo/repomix-runner/issues/15)).
+- Resolved the target workspace folder in multi-root workspaces for selected files and open files instead of hardcoding the first workspace folder, preventing invalid `../` `--include` paths ([#26](https://github.com/massdo/repomix-runner/issues/26)).
+- Generated bundle configuration files now omit machine-specific `cwd` and write workspace-relative `output.filePath` paths for Git sharing ([#23](https://github.com/massdo/repomix-runner/issues/23)).
+
 ## [0.5.3] - 2026-12-14
 
 ### Changed
