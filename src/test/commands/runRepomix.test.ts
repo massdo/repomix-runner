@@ -1,31 +1,26 @@
 import * as assert from 'assert';
 import * as path from 'node:path';
 import { runRepomix } from '../../commands/runRepomix.js';
-import { type ChildProcess, type ExecOptions } from 'child_process';
-import { execPromisify } from '../../shared/execPromisify.js';
+import { RepomixInvocation } from '../../core/cli/repomixInvocation.js';
 import { MergedConfig } from '../../config/configSchema.js';
 import { tempDirManager } from '../../core/files/tempDirManager.js';
 
-type PromiseWithChild<T> = Promise<T> & { child: ChildProcess };
-
 suite('runRepomix', () => {
-  const mockExecPromisifyWith = (stderr: string) =>
-    ((command: string, options?: ExecOptions) => {
-      const promise = Promise.resolve({ stdout: '', stderr });
-      (promise as PromiseWithChild<{ stdout: string; stderr: string }>).child = {} as ChildProcess;
-      return promise as PromiseWithChild<{ stdout: string; stderr: string }>;
-    }) as unknown as typeof execPromisify;
+  const mockExecWith = (stderr: string) => (_invocation: RepomixInvocation) =>
+    Promise.resolve({ stdout: '', stderr });
 
-  const mockExecPromisify = mockExecPromisifyWith('');
+  const mockExec = mockExecWith('');
 
-  const mockExecPromisifyRejecting = (message: string) =>
-    ((command: string, options?: ExecOptions) => {
-      const promise: Promise<{ stdout: string; stderr: string }> = Promise.reject(
-        new Error(message)
-      );
-      (promise as PromiseWithChild<{ stdout: string; stderr: string }>).child = {} as ChildProcess;
-      return promise as PromiseWithChild<{ stdout: string; stderr: string }>;
-    }) as unknown as typeof execPromisify;
+  const mockExecRejecting = (message: string) => (_invocation: RepomixInvocation) =>
+    Promise.reject(new Error(message));
+
+  const mockBuildInvocation = (cwd: string, args: string[]): RepomixInvocation => ({
+    command: 'npm',
+    args: ['exec', '--yes', '--', 'repomix@latest', '.', ...args],
+    cwd,
+    env: {},
+    shell: false,
+  });
 
   const baseTestConfig: MergedConfig = {
     cwd: '/fake/target',
@@ -82,8 +77,9 @@ suite('runRepomix', () => {
       mergeConfigs: () => Promise.resolve(mockConfig),
       readRepomixRunnerVscodeConfig: () => mockConfig,
       readRepomixFileConfig: () => Promise.resolve(),
-      cliFlagsBuilder: () => '',
-      execPromisify: mockExecPromisify,
+      buildCliArgs: () => [],
+      buildRepomixInvocation: mockBuildInvocation,
+      execRepomixProcess: mockExec,
       cleanOutputFile: () => Promise.resolve(),
       mergeConfigOverride: null,
     };
@@ -130,8 +126,9 @@ suite('runRepomix', () => {
       mergeConfigs: () => Promise.resolve(mockConfig),
       readRepomixRunnerVscodeConfig: () => mockConfig,
       readRepomixFileConfig: () => Promise.resolve(),
-      cliFlagsBuilder: () => '',
-      execPromisify: mockExecPromisify,
+      buildCliArgs: () => [],
+      buildRepomixInvocation: mockBuildInvocation,
+      execRepomixProcess: mockExec,
       copyToClipboard: () => Promise.resolve(),
       mergeConfigOverride: null,
     };
@@ -182,8 +179,9 @@ suite('runRepomix', () => {
       mergeConfigs: () => Promise.resolve(mockConfig),
       readRepomixRunnerVscodeConfig: () => mockConfig,
       readRepomixFileConfig: () => Promise.resolve(),
-      cliFlagsBuilder: () => '',
-      execPromisify: mockExecPromisifyWith(npmNotice),
+      buildCliArgs: () => [],
+      buildRepomixInvocation: mockBuildInvocation,
+      execRepomixProcess: mockExecWith(npmNotice),
       mergeConfigOverride: null,
     };
 
@@ -220,7 +218,7 @@ suite('runRepomix', () => {
       },
     };
 
-    const makeDeps = (execPromisifyMock: typeof mockExecPromisify) => ({
+    const makeDeps = (execMock: typeof mockExec) => ({
       tempDirManager: tempDirManager,
       getCwd: () => baseTestConfig.cwd,
       copyToClipboard: () => {
@@ -234,14 +232,15 @@ suite('runRepomix', () => {
       mergeConfigs: () => Promise.resolve(mockConfig),
       readRepomixRunnerVscodeConfig: () => mockConfig,
       readRepomixFileConfig: () => Promise.resolve(),
-      cliFlagsBuilder: () => '',
-      execPromisify: execPromisifyMock,
+      buildCliArgs: () => [],
+      buildRepomixInvocation: mockBuildInvocation,
+      execRepomixProcess: execMock,
       mergeConfigOverride: null,
     });
 
     // Execute
     await assert.rejects(
-      () => runRepomix(makeDeps(mockExecPromisifyRejecting('repomix exited with code 1'))),
+      () => runRepomix(makeDeps(mockExecRejecting('repomix exited with code 1'))),
       /repomix exited with code 1/,
       'runRepomix should reject when the command exits with a non-zero status'
     );
@@ -259,7 +258,7 @@ suite('runRepomix', () => {
     );
 
     // The run lock must be released so a later run still goes through
-    await runRepomix(makeDeps(mockExecPromisify));
+    await runRepomix(makeDeps(mockExec));
     assert.strictEqual(
       copyToClipboardCalled,
       true,

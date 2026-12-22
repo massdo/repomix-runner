@@ -1,15 +1,17 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { execPromisify } from '../shared/execPromisify.js';
 import { logger } from '../shared/logger.js';
-import { mergeConfigs } from '../config/configLoader.js';
+import {
+  mergeConfigs,
+  readRepomixFileConfig,
+  readRepomixRunnerVscodeConfig,
+} from '../config/configLoader.js';
 import { getCwd } from '../config/getCwd.js';
 import { copyToClipboard } from '../core/files/copyToClipboard.js';
 import { cleanOutputFile } from '../core/files/cleanOutputFile.js';
-import { cliFlagsBuilder } from '../core/cli/cliFlagsBuilder.js';
+import { buildCliArgs } from '../core/cli/cliFlagsBuilder.js';
+import { buildRepomixInvocation, execRepomixProcess } from '../core/cli/repomixInvocation.js';
 import { showTempNotification } from '../shared/showTempNotification.js';
-import { readRepomixFileConfig } from '../config/configLoader.js';
-import { readRepomixRunnerVscodeConfig } from '../config/configLoader.js';
 import { tempDirManager, TempDirManager } from '../core/files/tempDirManager.js';
 import { MergedConfig, RepomixConfigFile } from '../config/configSchema.js';
 
@@ -23,8 +25,9 @@ export type RunRepomixDeps = {
   readRepomixRunnerVscodeConfig: typeof readRepomixRunnerVscodeConfig;
   readRepomixFileConfig: typeof readRepomixFileConfig;
   mergeConfigs: typeof mergeConfigs;
-  cliFlagsBuilder: typeof cliFlagsBuilder;
-  execPromisify: typeof execPromisify;
+  buildCliArgs: typeof buildCliArgs;
+  buildRepomixInvocation: typeof buildRepomixInvocation;
+  execRepomixProcess: typeof execRepomixProcess;
   mergeConfigOverride: RepomixConfigFile | null;
 };
 
@@ -36,8 +39,9 @@ export const defaultRunRepomixDeps: RunRepomixDeps = {
   readRepomixRunnerVscodeConfig,
   readRepomixFileConfig,
   mergeConfigs,
-  cliFlagsBuilder,
-  execPromisify,
+  buildCliArgs,
+  buildRepomixInvocation,
+  execRepomixProcess,
   mergeConfigOverride: null,
 } as const;
 
@@ -60,14 +64,13 @@ export async function runRepomix(deps: RunRepomixDeps = defaultRunRepomixDeps): 
 
     const config = await deps.mergeConfigs(cwd, configFile, vscodeConfig, deps.mergeConfigOverride);
 
-    const cliFlags = deps.cliFlagsBuilder(config);
-
-    const cmd = `npx -y repomix@latest "${config.cwd}" ${cliFlags}`;
+    const cliArgs = deps.buildCliArgs(config);
+    const invocation = deps.buildRepomixInvocation(config.cwd, cliArgs);
 
     logger.both.debug('config: \n', config);
-    logger.both.debug('cmd: \n', cmd);
+    logger.both.debug('cmd: \n', `${invocation.command} ${invocation.args.join(' ')}`);
     logger.both.debug('cwd: \n', cwd);
-    const cmdPromise = deps.execPromisify(cmd, { cwd: cwd });
+    const cmdPromise = deps.execRepomixProcess(invocation);
 
     showTempNotification(`⚙️ Running Repomix in "${path.basename(cwd)}" please wait ...`, {
       promise: cmdPromise,

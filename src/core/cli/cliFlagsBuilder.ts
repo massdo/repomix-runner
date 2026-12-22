@@ -33,80 +33,70 @@ export const cliFlags = {
   },
 } as const;
 
-export function cliFlagsBuilder(config: MergedConfig, flags = cliFlags): string {
-  const outputFlags: string[] = [];
+export function buildCliArgs(config: MergedConfig, flags = cliFlags): string[] {
+  const args: string[] = [];
 
-  // TODO si une clée de config n'est pas dans le la flagsmapping alors on le log en disant la config n'est pas supportée
-
-  // Output
   if (config.output.filePath) {
-    outputFlags.push(`${flags.output.filePath} "${config.output.filePath}"`);
+    args.push(flags.output.filePath, config.output.filePath);
   }
   if (config.output.style) {
-    outputFlags.push(`${flags.output.style} ${config.output.style}`);
+    args.push(flags.output.style, config.output.style);
   }
   if (config.output.parsableStyle) {
-    outputFlags.push(flags.output.parsableStyle);
+    args.push(flags.output.parsableStyle);
   }
   if (config.output.headerText) {
-    outputFlags.push(`${flags.output.headerText} "${config.output.headerText}"`);
+    args.push(flags.output.headerText, config.output.headerText);
   }
   if (config.output.instructionFilePath) {
-    outputFlags.push(`${flags.output.instructionFilePath} "${config.output.instructionFilePath}"`);
+    args.push(flags.output.instructionFilePath, config.output.instructionFilePath);
   }
   if (config.output.includeEmptyDirectories) {
-    outputFlags.push(flags.output.includeEmptyDirectories);
+    args.push(flags.output.includeEmptyDirectories);
   }
   if (!config.output.fileSummary) {
-    outputFlags.push(flags.output.fileSummary);
+    args.push(flags.output.fileSummary);
   }
   if (!config.output.directoryStructure) {
-    outputFlags.push(flags.output.directoryStructure);
+    args.push(flags.output.directoryStructure);
   }
   if (config.output.removeComments) {
-    outputFlags.push(flags.output.removeComments);
+    args.push(flags.output.removeComments);
   }
   if (config.output.removeEmptyLines) {
-    outputFlags.push(flags.output.removeEmptyLines);
+    args.push(flags.output.removeEmptyLines);
   }
   if (config.output.showLineNumbers) {
-    outputFlags.push(flags.output.showLineNumbers);
+    args.push(flags.output.showLineNumbers);
   }
   if (config.output.copyToClipboard && config.runner.copyMode === 'content') {
-    // if copyMode is file then we handle the copy in copyToClipboard function
-    // HELP -> ask to repomix to support copyMode as a new feature
-    outputFlags.push(flags.output.copyToClipboard);
+    args.push(flags.output.copyToClipboard);
   }
   if (config.output.topFilesLength !== 5) {
-    outputFlags.push(`${flags.output.topFilesLength} ${config.output.topFilesLength}`);
+    args.push(flags.output.topFilesLength, String(config.output.topFilesLength));
   }
   if (config.output.compress) {
-    outputFlags.push(flags.output.compress);
+    args.push(flags.output.compress);
   }
-  // Include
   if (config.include.length > 0) {
-    // Normalize Windows paths: replace backslashes with normal slashes
-    const normalizedPaths = config.include.map(path => path.replace(/\\/g, '/'));
-    outputFlags.push(`${flags.include} "${normalizedPaths.join(',')}"`);
+    const normalizedPaths = config.include.map(p => p.replace(/\\/g, '/'));
+    args.push(flags.include, normalizedPaths.join(','));
   }
-  // Ignore
   if (config.ignore.customPatterns.length > 0) {
-    outputFlags.push(`${flags.ignore.customPatterns} "${config.ignore.customPatterns.join(',')}"`);
+    args.push(flags.ignore.customPatterns, config.ignore.customPatterns.join(','));
   }
   if (!config.ignore.useGitignore) {
-    outputFlags.push(flags.ignore.useGitignore);
+    args.push(flags.ignore.useGitignore);
   }
   if (!config.ignore.useDefaultPatterns) {
-    outputFlags.push(flags.ignore.useDefaultPatterns);
+    args.push(flags.ignore.useDefaultPatterns);
   }
-  // Security
   if (!config.security.enableSecurityCheck) {
-    outputFlags.push(flags.security.enableSecurityCheck);
+    args.push(flags.security.enableSecurityCheck);
   }
-  // Token Count
   if (config.tokenCount.encoding) {
-    outputFlags.push(`${flags.tokenCount.encoding} ${config.tokenCount.encoding}`);
+    args.push(flags.tokenCount.encoding, config.tokenCount.encoding);
   }
 
-  return outputFlags.join(' ');
+  return args;
 }
