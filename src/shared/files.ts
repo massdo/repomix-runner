@@ -8,19 +8,19 @@ import path from 'path';
  * @param path - A relative path to the file from the workspace root.
  * @returns {boolean} - True if the file exists and is accessible, false otherwise.
  */
-export function fileAccess(path: string): boolean {
+export function fileAccess(relativePath: string, cwd?: string): boolean {
   try {
-    accessSync(absoluteUri(path).fsPath);
+    accessSync(absoluteUri(relativePath, cwd).fsPath);
   } catch (error) {
-    vscode.window.showErrorMessage(`The file "${path}" does not exist`);
+    vscode.window.showErrorMessage(`The file "${relativePath}" does not exist`);
     return false;
   }
   return true;
 }
 
-export function absoluteUri(relativePath: string): vscode.Uri {
-  const cwd = getCwd();
-  return vscode.Uri.joinPath(vscode.Uri.file(cwd), relativePath);
+export function absoluteUri(relativePath: string, cwd?: string): vscode.Uri {
+  const root = cwd ?? getCwd();
+  return vscode.Uri.joinPath(vscode.Uri.file(root), relativePath);
 }
 
 /**

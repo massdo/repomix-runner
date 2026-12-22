@@ -1,10 +1,34 @@
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { BundleManager } from '../core/bundles/bundleManager';
-import { fileAccess } from '../shared/files';
+import { fileAccess, normalizePathForStorage } from '../shared/files';
 import { showTempNotification } from '../shared/showTempNotification';
-import { mergeConfigs } from '../config/configLoader';
-import { readRepomixFileConfig } from '../config/configLoader';
-import { readRepomixRunnerVscodeConfig } from '../config/configLoader';
+import {
+  mergeConfigs,
+  readRepomixFileConfig,
+  readRepomixRunnerVscodeConfig,
+} from '../config/configLoader';
+import { MergedConfig, RepomixConfigFile } from '../config/configSchema';
+
+export function buildBundleConfig(cwd: string, globalConfig: MergedConfig): RepomixConfigFile {
+  const { runner: _runner, cwd: _cwd, output, ...rest } = globalConfig;
+  const portableFilePath = path.isAbsolute(output.filePath)
+    ? normalizePathForStorage(path.relative(cwd, output.filePath))
+    : normalizePathForStorage(output.filePath);
+  const portableInstructionPath =
+    output.instructionFilePath && path.isAbsolute(output.instructionFilePath)
+      ? normalizePathForStorage(path.relative(cwd, output.instructionFilePath))
+      : output.instructionFilePath;
+
+  return {
+    ...rest,
+    output: {
+      ...output,
+      filePath: portableFilePath,
+      instructionFilePath: portableInstructionPath,
+    },
+  };
+}
 
 export async function goToConfigFile(
   bundleId: string,
@@ -17,7 +41,7 @@ export async function goToConfigFile(
   if (!configPath) {
     const configFiles = await vscode.workspace.findFiles('.repomix/config/*repomix.config.json');
     const oldConfigFile = configFiles.find(
-      file => file.fsPath.split('/').pop()?.split('-')[0] === bundle.name
+      file => path.basename(file.fsPath).split('-')[0] === bundle.name
     );
     let isUsingOldConfig: string | undefined;
 
@@ -30,7 +54,7 @@ export async function goToConfigFile(
       );
 
       if (isUsingOldConfig === 'Yes') {
-        configPath = vscode.workspace.asRelativePath(oldConfigFile);
+        configPath = normalizePathForStorage(path.relative(deps.cwd, oldConfigFile.fsPath));
       }
     }
     if (isUsingOldConfig === 'No' || !oldConfigFile) {
@@ -59,7 +83,7 @@ export async function goToConfigFile(
     showTempNotification(`Config file set to "${configPath}" for bundle "${bundle.name}"`);
   }
 
-  if (!fileAccess(configPath)) {
+  if (!fileAccess(configPath, deps.cwd)) {
     return;
   }
 
@@ -89,7 +113,7 @@ async function createConfigFile(cwd: string, bundleName: string): Promise<string
 
   const globalConfig = await mergeConfigs(cwd, configFile, vscodeConfig);
 
-  const { runner, ...bundleConfig } = globalConfig;
+  const bundleConfig = buildBundleConfig(cwd, globalConfig);
 
   const initialConfigContent = JSON.stringify(bundleConfig, null, 2);
 
@@ -100,8 +124,7 @@ async function createConfigFile(cwd: string, bundleName: string): Promise<string
     return;
   }
 
-  configPath = vscode.workspace.asRelativePath(configFilePath);
-  vscode.commands.executeCommand('vscode.open', configFilePath);
+  configPath = normalizePathForStorage(path.relative(cwd, configFilePath.fsPath));
 
   return configPath;
 }
