@@ -31,10 +31,15 @@ export type InvocationSystem = {
   probeShellPath: (shell: string, args: string[], env: NodeJS.ProcessEnv) => string | undefined;
 };
 
-let cachedLoginShellPath: string | null | undefined;
+type ShellPathCacheEntry = {
+  login?: string | null;
+  interactive?: string | null;
+};
+
+const loginShellPathCache = new Map<string, ShellPathCacheEntry>();
 
 export function resetLoginShellPathCache(): void {
-  cachedLoginShellPath = undefined;
+  loginShellPathCache.clear();
 }
 
 function defaultIsExecutable(targetPath: string): boolean {
@@ -264,22 +269,35 @@ function resolveLoginShellPath(system: InvocationSystem, targetName: string): st
     return undefined;
   }
 
-  if (cachedLoginShellPath !== undefined) {
-    return cachedLoginShellPath ?? undefined;
-  }
-
   const shell = system.env.SHELL || '/bin/sh';
   const printCmd = `printf '${PATH_MARKER_START}%s${PATH_MARKER_END}' "$PATH"`;
+  let entry = loginShellPathCache.get(shell);
+  if (!entry) {
+    entry = {};
+    loginShellPathCache.set(shell, entry);
+  }
 
-  let probed = system.probeShellPath(shell, ['-l', '-c', printCmd], system.env);
-  if (!findExecutableInPath(targetName, probed, system.platform, system.isExecutable)) {
-    const interactiveProbed = system.probeShellPath(shell, ['-i', '-l', '-c', printCmd], system.env);
-    if (interactiveProbed) {
-      probed = mergePathEntries(probed, [interactiveProbed], ':');
+  if (entry.login === undefined) {
+    entry.login = system.probeShellPath(shell, ['-l', '-c', printCmd], system.env) ?? null;
+  }
+
+  let probed = entry.login ?? undefined;
+  const hasTargetAndNode = (candidatePath: string | undefined) =>
+    Boolean(
+      findExecutableInPath(targetName, candidatePath, system.platform, system.isExecutable) &&
+        findExecutableInPath('node', candidatePath, system.platform, system.isExecutable)
+    );
+
+  if (!hasTargetAndNode(probed)) {
+    if (entry.interactive === undefined) {
+      entry.interactive =
+        system.probeShellPath(shell, ['-i', '-l', '-c', printCmd], system.env) ?? null;
+    }
+    if (entry.interactive) {
+      probed = mergePathEntries(probed, [entry.interactive], ':');
     }
   }
 
-  cachedLoginShellPath = probed ?? null;
   return probed;
 }
 
@@ -294,17 +312,36 @@ function quoteForCmdExe(arg: string): string {
   return `"${escaped}"`;
 }
 
-function resolveWindowsNodeNpmCli(
-  npmExePath: string,
-  existsSync: (targetPath: string) => boolean
-): { nodeExe: string; npmCliJs: string } | undefined {
-  const dir = path.win32.dirname(npmExePath);
-  const nodeExe = path.win32.join(dir, 'node.exe');
-  const npmCliJs = path.win32.join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  if (existsSync(nodeExe) && existsSync(npmCliJs)) {
-    return { nodeExe, npmCliJs };
+function resolveWindowsNodeScript(
+  pm: PackageManager,
+  shimPath: string,
+  envPath: string | undefined,
+  system: Pick<InvocationSystem, 'existsSync' | 'isExecutable'>
+): { nodeExe: string; scriptPath: string } | undefined {
+  const dir = path.win32.dirname(shimPath);
+  const candidateScripts =
+    pm === 'npm'
+      ? [path.win32.join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js')]
+      : [
+          path.win32.join(dir, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs'),
+          path.win32.join(dir, 'node_modules', 'corepack', 'dist', 'pnpm.js'),
+        ];
+
+  const scriptPath = candidateScripts.find(candidate => system.existsSync(candidate));
+  if (!scriptPath) {
+    return undefined;
   }
-  return undefined;
+
+  const siblingNode = path.win32.join(dir, 'node.exe');
+  const nodeExe = system.existsSync(siblingNode)
+    ? siblingNode
+    : findExecutableInPath('node', envPath, 'win32', system.isExecutable);
+
+  if (!nodeExe || !nodeExe.toLowerCase().endsWith('.exe')) {
+    return undefined;
+  }
+
+  return { nodeExe, scriptPath };
 }
 
 export function buildRepomixInvocation(
@@ -364,12 +401,12 @@ export function buildRepomixInvocation(
       : ['exec', '--yes', '--', 'repomix@latest', '.', ...cliArgs];
 
   if (system.platform === 'win32') {
-    if (selectedPm === 'npm' && executable) {
-      const directNode = resolveWindowsNodeNpmCli(executable, system.existsSync);
+    if (executable) {
+      const directNode = resolveWindowsNodeScript(selectedPm, executable, effectivePath, system);
       if (directNode) {
         return {
           command: directNode.nodeExe,
-          args: [directNode.npmCliJs, ...runnerArgs],
+          args: [directNode.scriptPath, ...runnerArgs],
           cwd,
           env,
           shell: false,

@@ -5,7 +5,8 @@ import path from 'path';
 
 /**
  * Checks if a file exists and is accessible.
- * @param path - A relative path to the file from the workspace root.
+ * @param relativePath - A relative path to the file from the workspace root.
+ * @param cwd - Optional workspace root path; defaults to the active workspace folder.
  * @returns {boolean} - True if the file exists and is accessible, false otherwise.
  */
 export function fileAccess(relativePath: string, cwd?: string): boolean {
@@ -24,10 +25,11 @@ export function absoluteUri(relativePath: string, cwd?: string): vscode.Uri {
 }
 
 /**
- * Checks if a relative path to the Workspace root is a directory or a file.
+ * Checks if a relative path to the workspace root is a directory or a file.
  * @param relativePath The relative path to check (e.g., "src/folder" or "src/file.txt")
+ * @param cwd Optional workspace root path; defaults to the first workspace folder
  * @returns Promise<boolean> Returns `true` if it is a directory, `false` if it is a file
- * @throws Error If no Workspace is open or if the path is invalid
+ * @throws Error If no workspace root is available or if the path is invalid
  */
 export async function isDirectory(relativePath: string, cwd?: string): Promise<boolean> {
   const rootUri = cwd
